@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>RéZo</title>
+<meta name="theme-color" content="#260A1D">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+html,body{margin:0;height:100%;background:#260A1D;color:#fbeedd;font-family:system-ui,sans-serif}
+#s{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:24px;box-sizing:border-box;text-align:center}
+#s img{width:150px;height:150px;animation:p 1.6s ease-in-out infinite}
+@keyframes p{50%{transform:scale(.94);opacity:.8}}
+#m{font-size:18px;max-width:320px;line-height:1.4}
+#f{display:none;flex-direction:column;gap:12px;width:100%;max-width:300px}
+#f input{font-size:20px;padding:12px;border-radius:12px;border:2px solid #e7b55a;background:#2a0f20;color:#fbeedd;text-align:center}
+button{font-size:20px;padding:12px 18px;border-radius:12px;border:0;background:#27d8ff;color:#1c0814;font-weight:700}
+</style>
+</head><body>
+<div id="s"><img src="icon-512.png" alt="RéZo"><div id="m">Chargement…</div>
+<form id="f"><input id="k" autocomplete="off" placeholder="Code RéZo"><button>Entrer</button></form>
+<button id="r" style="display:none" onclick="location.reload()">Réessayer</button></div>
+<script>
+// RéZo hors Apps Script : la page vient toujours du Drive (rezo-page.html) par l'API band.poze,
+// et google.script.run est remplacé par des appels JSON à cette même API. Le code n'est jamais dans ce dépôt public.
+(function(){
+var API='https://script.google.com/macros/s/AKfycbxaMVyhdTuQ5zUaBuCGTcVzBfJzQoklnbQ1kijsOmTSf8W13TZ6RIYkn85Oj1TkbgBeMA/exec';
+var m=document.getElementById('m'),f=document.getElementById('f');
+var h=location.hash.match(/k=([^&]+)/);
+if(h){localStorage.setItem('rezo_k',decodeURIComponent(h[1]));history.replaceState(null,'',location.pathname);}
+var K=localStorage.getItem('rezo_k');
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(function(){});
+function appel(fn,args){
+  return fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},
+    body:JSON.stringify({k:K,fn:fn,args:args||[]}),redirect:'follow'})
+  .then(function(r){return r.json()})
+  .then(function(o){if(o.err)throw new Error(o.err);return o.v});
+}
+window.__rezoAppel=appel;
+// Même forme que google.script.run : .withSuccessHandler(ok).withFailureHandler(ko).fonction(args…)
+var SHIM='<script>(function(){function R(ok,ko){return new Proxy({},{get:function(_,n){'
+ +'if(n==="withSuccessHandler")return function(f){return R(f,ko)};'
+ +'if(n==="withFailureHandler")return function(f){return R(ok,f)};'
+ +'return function(){var a=[].slice.call(arguments);'
+ +'window.__rezoAppel(n,a).then(function(v){ok&&ok(v)},function(e){ko&&ko(e)})}}})}'
+ +'window.google={script:{run:R(null,null)}}})()<\/script>'
+ +'<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#260A1D">'
+ +'<link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">';
+function demander(msg){m.textContent=msg;f.style.display='flex';document.getElementById('k').focus();}
+f.onsubmit=function(e){e.preventDefault();var v=document.getElementById('k').value.trim();if(!v)return;
+  localStorage.setItem('rezo_k',v);location.reload();};
+if(!K)return demander('Entre le code RéZo (une seule fois).');
+appel('page').then(function(html){
+  var i=html.search(/<head[^>]*>/i);
+  html=i<0?SHIM+html:html.replace(/<head[^>]*>/i,function(t){return t+SHIM});
+  document.open();document.write(html);document.close();
+}).catch(function(e){
+  if(/clé/.test(e.message)){localStorage.removeItem('rezo_k');return demander('Code refusé. Réessaie.');}
+  m.textContent='RéZo injoignable. Vérifie Internet.';document.getElementById('r').style.display='inline-block';
+});
+})();
+</script>
+</body></html>
